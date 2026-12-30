@@ -4,17 +4,17 @@ import re
 import time
 import threading
 
-from dotenv import load_dotenv
-from functools import lru_cache
-# Keep your other imports here.
-
-load_dotenv()
-
-APP_NAME = "ZeameBG"
 from functools import lru_cache
 from urllib.request import Request as URLRequest, urlopen
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+APP_NAME = "ZeameBG"
+
 
 from fastapi import (
     FastAPI,
@@ -36,7 +36,7 @@ from starlette.concurrency import run_in_threadpool
 # Configuration
 # --------------------------------
 
-APP_NAME = "ZeameBG"
+
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
@@ -210,13 +210,20 @@ def image_response(
 # Background removal
 # --------------------------------
 
+
 def remove_background(image: Image.Image) -> Image.Image:
     try:
-        start = time.perf_counter()
+        total_start = time.perf_counter()
         original_size = image.size
 
         with model_lock:
+            # Measure model loading or cached-session retrieval.
+            load_start = time.perf_counter()
             session = get_session()
+            load_time = time.perf_counter() - load_start
+
+            # Measure actual AI inference.
+            inference_start = time.perf_counter()
 
             result = remove(
                 image,
@@ -225,12 +232,22 @@ def remove_background(image: Image.Image) -> Image.Image:
                 post_process_mask=False,
             )
 
-        result = result.convert("RGBA")
+            inference_time = time.perf_counter() - inference_start
 
-        elapsed = time.perf_counter() - start
+        # Measure result conversion.
+        conversion_start = time.perf_counter()
+        result = result.convert("RGBA")
+        conversion_time = time.perf_counter() - conversion_start
+
+        total_time = time.perf_counter() - total_start
+
         print(
-            f"Background removal: {elapsed:.2f}s "
-            f"| Image: {original_size[0]}x{original_size[1]}",
+            f"[PERFORMANCE] Background removal "
+            f"| Image: {original_size[0]}x{original_size[1]} "
+            f"| Session: {load_time:.2f}s "
+            f"| Inference: {inference_time:.2f}s "
+            f"| Conversion: {conversion_time:.2f}s "
+            f"| Total: {total_time:.2f}s",
             flush=True,
         )
 
@@ -243,6 +260,7 @@ def remove_background(image: Image.Image) -> Image.Image:
             500,
             "Background removal failed. Please try again.",
         ) from exc
+
 
 
 # --------------------------------
@@ -366,55 +384,65 @@ def health():
 # Remove background
 # --------------------------------
 
+
+# --------------------------------
+# Replace background with color
+# --------------------------------
+
+
+# --------------------------------
+# Replace background with color
+# --------------------------------
+
+
 @app.post("/remove-bg")
 @app.post("/upload")
 async def remove_bg(
     file: UploadFile = File(...),
     output_format: str = Form("png", alias="format"),
 ):
+    request_start = time.perf_counter()
+
+    # Measure upload reading.
+    upload_start = time.perf_counter()
     data = await read_upload(file)
+    upload_time = time.perf_counter() - upload_start
 
     def process():
+        # Measure image decoding.
+        decode_start = time.perf_counter()
         image = decode_image(data)
+        decode_time = time.perf_counter() - decode_start
+
+        # AI processing has its own detailed timing logs.
         result = remove_background(image)
-        return image_response(result, output_format)
 
-    return await run_in_threadpool(process)
+        # Measure output preparation and encoding.
+        output_start = time.perf_counter()
+        response = image_response(result, output_format)
+        output_time = time.perf_counter() - output_start
 
-
-# --------------------------------
-# Replace background with color
-# --------------------------------
-
-
-# --------------------------------
-# Replace background with color
-# --------------------------------
-
-@app.post("/replace-color")
-async def replace_color(
-    file: UploadFile = File(...),
-    color: str = Form("#5f9d8a"),
-):
-    data = await read_upload(file)
-    rgb = parse_hex_color(color)
-
-    def process():
-        cutout = decode_image(data).convert("RGBA")
-
-        # Create the selected background.
-        background = Image.new(
-            "RGBA",
-            cutout.size,
-            rgb + (255,),
+        print(
+            f"[PERFORMANCE] Request preparation "
+            f"| Upload: {upload_time:.2f}s "
+            f"| Decode: {decode_time:.2f}s "
+            f"| Output: {output_time:.2f}s",
+            flush=True,
         )
 
-        # Composite the existing cutout; do not run AI again.
-        result = Image.alpha_composite(background, cutout)
+        return response
 
-        return image_response(result, "png")
+    response = await run_in_threadpool(process)
 
-    return await run_in_threadpool(process)
+    total_time = time.perf_counter() - request_start
+
+    print(
+        f"[PERFORMANCE] Complete request: {total_time:.2f}s",
+        flush=True,
+    )
+
+    return response
+
 
 
 

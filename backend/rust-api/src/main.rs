@@ -254,10 +254,21 @@ async fn forward_python_response(
 // GENERIC MULTIPART PYTHON PROXY
 // ==========================================
 
+
+// GENERIC MULTIPART PYTHON PROXY
+// ==========================================
+
 async fn forward_python_multipart(
     endpoint: &str,
     mut multipart: Multipart,
 ) -> Result<Response, (StatusCode, String)> {
+
+    // Get the ModelScope API token from Render's environment variables
+    let token = std::env::var("MODELSCOPE_API_TOKEN")
+        .map_err(|_| (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "MODELSCOPE_API_TOKEN is not configured".to_string()
+        ))?;
 
     let mut form = Form::new();
 
@@ -315,18 +326,24 @@ async fn forward_python_multipart(
         }
     }
 
+    // Send the request to ModelScope with authentication
     let response = reqwest::Client::new()
         .post(python_api_url(endpoint))
+        .bearer_auth(token)
         .multipart(form)
         .send()
         .await
-        .map_err(|_| (
-            StatusCode::BAD_GATEWAY,
-            "Could not connect to Python AI backend".to_string()
-        ))?;
+        .map_err(|error| {
+            eprintln!("ModelScope connection error: {}", error);
+            (
+                StatusCode::BAD_GATEWAY,
+                "Could not connect to ModelScope AI backend".to_string()
+            )
+        })?;
 
     forward_python_response(response).await
 }
+
 
 
 // ==========================================

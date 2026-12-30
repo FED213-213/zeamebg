@@ -1,4 +1,7 @@
-const API_URL = "https://zeamebg.onrender.com";
+const API_URL = window.location.hostname === "127.0.0.1" ||
+                window.location.hostname === "localhost"
+    ? "http://127.0.0.1:8001"
+    : "https://zeamebg.onrender.com";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
