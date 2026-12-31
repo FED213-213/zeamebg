@@ -68,14 +68,17 @@ a{
 
     background-color: var(--nav-bg);
 }
-.logo-img{
+.logo-img,
+.testimony > div{
     width: max-content;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
 }
-.logo-img img{
+.logo-img img,
+.testimony > div img
+{
     width: 170px;
 }
 .nav-container{
@@ -279,6 +282,7 @@ color: #62726d;
     overflow: hidden;
 }
 .showcase-grid div img{
+    display: block;
     width: var(--images-average);
     border-radius: var(--bord-radi-typical);
     transition: transform 0.2s ease-in-out;
@@ -290,3 +294,16 @@ color: #62726d;
 .testimonials > div > .img{
     width: 120px;
 }
+.testimony-grid{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    justify-items: center;
+}
+.testimony{
+    display: grid;
+    width: 250px;
+}
+.testimony > div {
+    height: 60px;
+}
+

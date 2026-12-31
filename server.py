@@ -565,6 +565,28 @@ async def replace_bg(
 
 
 # --------------------------------
+# Replace background with color
+# --------------------------------
+
+@app.post("/replace-color")
+async def replace_color(
+    file: UploadFile = File(...),
+    color: str = Form(...),
+):
+    rgb = parse_hex_color(color)
+    cutout_data = await read_upload(file)
+
+    def process():
+        # The frontend sends the transparent cutout.
+        cutout = decode_image(cutout_data)
+        canvas = Image.new("RGBA", cutout.size, (*rgb, 255))
+        canvas.alpha_composite(cutout)
+        return image_response(canvas, "png")
+
+    return await run_in_threadpool(process)
+
+
+# --------------------------------
 # Unsplash: search backgrounds
 # --------------------------------
 

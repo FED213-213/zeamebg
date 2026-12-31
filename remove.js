@@ -3653,8 +3653,36 @@ uploadArea?.addEventListener("click", event => {
 /* Restore an image saved by the previous page session */
 
 
+// Save an image sent from the homepage and mark it as selected.
+async function importHomepageUpload() {
+    const savedImage = sessionStorage.getItem("uploadeImage");
+    if (!savedImage) return;
+
+    try {
+        const response = await fetch(savedImage);
+        const blob = await response.blob();
+
+        if (blob.type.startsWith("image/")) {
+            const id = await saveImageRecord({
+                name: "uploaded-image.png",
+                originalBlob: blob,
+                resultBlob: blob,
+                createdAt: Date.now()
+            });
+
+            localStorage.setItem("zeamebg_selected_image_id", String(id));
+        }
+
+        sessionStorage.removeItem("uploadeImage");
+    } catch (error) {
+        console.error("Could not import the homepage upload:", error);
+    }
+}
+
 async function restorePreviousImage() {
     try {
+        await importHomepageUpload();
+
         const records = await getAllImageRecords();
 
         // Keep records that contain actual image data.
@@ -3740,47 +3768,6 @@ async function restorePreviousImage() {
 
             return;
         }
-
-        // Fallback for an image saved in the previous session mechanism.
-        const savedImage = sessionStorage.getItem("uploadeImage");
-        if (!savedImage) return;
-
-        const response = await fetch(savedImage);
-        if (!response.ok) return;
-
-        const blob = await response.blob();
-        if (!blob.type.startsWith("image/")) return;
-
-        const id = await saveImageRecord({
-            name: "uploaded-image.png",
-            originalBlob: blob,
-            resultBlob: blob,
-            createdAt: Date.now()
-        });
-
-        currentImageId = id;
-
-        localStorage.setItem(
-            "zeamebg_selected_image_id",
-            String(id)
-        );
-
-        setCurrentImage(blob, blob, "uploaded-image.png");
-
-        await addThumbnail(
-            new File([blob], "uploaded-image.png", {
-                type: blob.type
-            }),
-            id
-        );
-
-        // Ensure the restored thumbnail is active.
-        $$(".image-thumbnail").forEach(item => {
-            item.classList.toggle(
-                "active",
-                String(item.imageRecordId) === String(id)
-            );
-        });
 
     } catch (error) {
         console.error("Could not restore saved images:", error);
