@@ -1,0 +1,13 @@
+# Rust backend
+rust-api/
+
+# Python backend
+modelscope/
+server.py
+requirements.txt
+Dockerfile
+
+# Local environment
+.env
+.venv/
+__pycache__/
